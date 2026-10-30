@@ -41,7 +41,8 @@ public:
   virtual ~ZipReadFSImpl();
 
   /* get the FS corresponding to the prefix, typically /sd/ for sdcard */
-  FS * getFS(const char *path) const;
+  /* a path with the prefix goes to the alternative FS and loses the prefix, all others to the main FS */
+  FS * getFS(const char *&path) const;
 
   FileImplPtr open(const char* path, const char* mode, const bool create);
 
@@ -49,6 +50,7 @@ public:
 
   bool rename(const char* pathFrom, const char* pathTo) {
     FS * fs = getFS(pathFrom);
+    getFS(pathTo);
     return fs ? fs->rename(pathFrom, pathTo) : false;
   }
   bool remove(const char* path) {

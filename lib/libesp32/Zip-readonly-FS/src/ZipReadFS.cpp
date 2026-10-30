@@ -509,7 +509,7 @@ bool ZipArchiveIterator(File &zipfile, ZipIteratorCallback callback, void *user_
 ********************************************************************/
 
 /* get the FS corresponding to the prefix, typically /sd/ for sdcard */
-FS * ZipReadFSImpl::getFS(const char *path) const {
+FS * ZipReadFSImpl::getFS(const char *&path) const {
   if (_fs == nullptr) { return nullptr; }
   if (_alt_fs == nullptr || _alt_fs_prefix == nullptr) { return *_fs; }
 
@@ -517,8 +517,10 @@ FS * ZipReadFSImpl::getFS(const char *path) const {
   /* if however they point to the same value, then we don't have an alternative FS */
   if (*_fs == *_alt_fs) { return *_fs; }
 
-  /* check prefix */
-  if (strncmp(_alt_fs_prefix, path, strlen(_alt_fs_prefix))) {
+  /* check prefix; strncmp() is 0 on a match. Keep its last '/' as the root of the alternative FS */
+  size_t prefix_len = strlen(_alt_fs_prefix);
+  if (strncmp(_alt_fs_prefix, path, prefix_len) == 0) {
+    path += prefix_len - 1;
     return *_alt_fs;
   } else {
     return *_fs;
