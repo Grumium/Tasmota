@@ -454,6 +454,12 @@ void setup(void) {
 #endif  // DISABLE_PSRAMCHECK
 #endif  // FIRMWARE_SAFEBOOT
 #endif  // CONFIG_IDF_TARGET_ESP32
+#ifdef PSRAM_MALLOC_INTERNAL_LIMIT
+  // Plain malloc() larger than this goes to PSRAM first (core default 4096). Must run
+  // before SettingsInit() and the drivers allocate; allocations with explicit caps
+  // (DMA, INTERNAL) are not affected.
+  if (UsePSRAM()) { heap_caps_malloc_extmem_enable(PSRAM_MALLOC_INTERNAL_LIMIT); }
+#endif  // PSRAM_MALLOC_INTERNAL_LIMIT
 #endif  // ESP32
 
 #ifdef USE_ESP32_WDT
