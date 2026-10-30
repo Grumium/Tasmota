@@ -2617,9 +2617,16 @@ void HandleWifiConfiguration(void) {
       UdpDisconnect();
 #endif  // USE_EMULATION
       int n = WiFi.scanNetworks(true);
-      while(n<0){
+      // A scan that cannot start (WIFI_SCAN_FAILED, e.g. while the station is connecting) never
+      // completes: wait only while one runs, and not longer than a full scan takes
+      uint32_t scan_timeout = millis() + 10000;
+      while ((WIFI_SCAN_RUNNING == n) && !TimeReached(scan_timeout)) {
         delay(50); // some magic number - maybe non optimal
         n = WiFi.scanComplete();
+      }
+      if (n < 0) {
+        AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_WIFI "Scan failed (%d)"), n);
+        n = 0;                                     // Show "no networks found" and the scan link
       }
       AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_WIFI D_SCAN_DONE));
 
