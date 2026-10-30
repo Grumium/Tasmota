@@ -22,6 +22,7 @@
 #ifdef USE_BLE_CTL
 
 #include <NimBLEDevice.h>
+#include "esp32-hal-alloc-ble-mem.h"  // otherwise the core releases the BLE controller memory at boot
 #include <deque>
 #include <string>
 

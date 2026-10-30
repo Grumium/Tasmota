@@ -24,6 +24,7 @@
 #ifdef USE_BLE_ADV
 
 #include <NimBLEDevice.h>
+#include "esp32-hal-alloc-ble-mem.h"  // otherwise the core releases the BLE controller memory at boot
 
 /*********************************************************************************************\
  * Thin binding to send raw BLE advertising payloads from Berry.
