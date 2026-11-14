@@ -764,6 +764,11 @@ void WifiManagerBegin(bool reset_only) {
   DnsServer->start(DNS_PORT, "*", WiFi.softAPIP());
 
   StartWebserver((reset_only ? HTTP_MANAGER_RESET_ONLY : HTTP_MANAGER));
+
+  // Scan now, before a phone has joined: a scan takes the radio off the AP channel for a few
+  // seconds, and a phone waiting for the setup page meanwhile often never receives it.
+  // HandleWifiConfiguration() shows this result and rescans only on request.
+  if (!reset_only) { WiFi.scanNetworks(true); }
 }
 
 /*-------------------------------------------------------------------------------------------*/
@@ -2612,11 +2617,16 @@ void HandleWifiConfiguration(void) {
     } else {
       if (Webserver->hasArg(F("scan"))) { limitScannedNetworks = false; }
 
-      AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_WIFI "Scanning..."));
+      // Use the last scan result (the scan started with the setup AP) and rescan only on request
+      // or without one: every scan takes the radio off the AP channel for a few seconds
+      int n = WiFi.scanComplete();
+      if (Webserver->hasArg(F("scan")) || (WIFI_SCAN_FAILED == n)) {
+        AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_WIFI "Scanning..."));
 #ifdef USE_EMULATION
-      UdpDisconnect();
+        UdpDisconnect();
 #endif  // USE_EMULATION
-      int n = WiFi.scanNetworks(true);
+        n = WiFi.scanNetworks(true);
+      }
       // A scan that cannot start (WIFI_SCAN_FAILED, e.g. while the station is connecting) never
       // completes: wait only while one runs, and not longer than a full scan takes
       uint32_t scan_timeout = millis() + 10000;
