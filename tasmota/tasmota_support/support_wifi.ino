@@ -539,7 +539,9 @@ void WifiBegin(uint8_t flag, uint8_t channel) {
  * - Handles scan failures gracefully
  * - Manages memory by cleaning up scan results
  */
+#ifdef ESP32
 #include <esp_wifi.h>
+#endif
 
 // Arduino never touches scan_time.passive (WiFiScan.cpp zeroes the scan config
 // and only fills the active fields), so the IDF default of 360 ms applies.
@@ -571,7 +573,7 @@ void WifiBegin(uint8_t flag, uint8_t channel) {
 
 
 void WifiSetScanPassiveTime(void) {
-#if (WIFI_SCAN_PASSIVE_MS > 0) && (WIFI_SCAN_PASSIVE_MS != 360)
+#if defined(ESP32) && (WIFI_SCAN_PASSIVE_MS > 0) && (WIFI_SCAN_PASSIVE_MS != 360)
   wifi_scan_default_params_t params;
   if (ESP_OK == esp_wifi_get_scan_parameters(&params)) {
     if (params.scan_time.passive != WIFI_SCAN_PASSIVE_MS) {
@@ -579,6 +581,17 @@ void WifiSetScanPassiveTime(void) {
       esp_wifi_set_scan_parameters(&params);
     }
   }
+#endif
+}
+
+// Start an async scan. The per-channel dwell time exists only on ESP32;
+// on ESP8266 the fourth argument of scanNetworks() is an SSID filter.
+int8_t WifiStartScan(void) {
+#ifdef ESP32
+  WifiSetScanPassiveTime();
+  return WiFi.scanNetworks(true, false, false, WIFI_SCAN_MS_PER_CHANNEL);
+#else
+  return WiFi.scanNetworks(true);
 #endif
 }
 
@@ -634,8 +647,7 @@ void WifiBeginAfterScan(void)
   // Init scan
   if (3 == Wifi.scan_state) {
     if (WiFi.scanComplete() != WIFI_SCAN_RUNNING) {
-      WifiSetScanPassiveTime();
-      WiFi.scanNetworks(true, false, false, WIFI_SCAN_MS_PER_CHANNEL);  // Start wifi scan async
+      WifiStartScan();
       Wifi.scan_state++;
       AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_WIFI "Network (re)scan started..."));
       return;
@@ -724,8 +736,7 @@ void WifiBeginAfterScan(void)
         WiFi.disconnect(false);
         wifi_scan_paused_connect = true;
       }
-      WifiSetScanPassiveTime();
-      if (WIFI_SCAN_FAILED == WiFi.scanNetworks(true, false, false, WIFI_SCAN_MS_PER_CHANNEL)) {  // Start wifi scan async
+      if (WIFI_SCAN_FAILED == WifiStartScan()) {
         if (++wifi_scan_start_retry < WIFI_SCAN_START_RETRIES) {
           AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_WIFI "Network scan refused, retry %d"), wifi_scan_start_retry);
           return;                                   // Stay in state 6, try again next tick
